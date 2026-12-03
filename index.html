@@ -254,7 +254,7 @@ body{background-image:linear-gradient(180deg,rgba(3,55,34,.06),rgba(238,247,225,
 <div class="panel"><h4>بيانات استلام الطلب</h4><div class="fields"><div><label for="checkout-name">الاسم *</label><input id="checkout-name" maxlength="100" autocomplete="name" placeholder="اسمك بالكامل" required></div><div><label for="checkout-phone">رقم الموبايل *</label><input id="checkout-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="01xxxxxxxxx" required></div></div></div>
 <div><label for="customer-notes">ملاحظات الطلب (اختياري)</label><textarea id="customer-notes" rows="2" maxlength="300"></textarea></div>
 </div></div>
-<div class="panel"><h4>3) طريقة الدفع ومراجعة الرسوم</h4><div class="fields"><label for="order-payment">طريقة الدفع</label><select id="order-payment"><option value="wallet" selected>محفظة لُقمة</option></select></div><div class="notice" id="checkout-summary">الحد الأدنى 30 جنيهًا من المنتجات لكل يوم توصيل.</div><div class="notice" style="margin-top:9px"><b>الدفع من محفظة لُقمة</b><br><span id="wallet-checkout-balance">سيتم التحقق من رصيدك عند تأكيد الطلب.</span><br><button type="button" class="small-btn" id="checkout-wallet-open" style="margin-top:8px">شحن المحفظة عبر إنستا باي</button></div><div class="panel" style="margin-top:12px"><h4>الشروط والأحكام</h4><div class="terms-copy" id="terms-copy">
+<div class="panel"><h4>3) طريقة الدفع ومراجعة الرسوم</h4><div class="fields"><label for="order-payment">طريقة الدفع</label><select id="order-payment"><option value="wallet" selected>محفظة لُقمة</option></select></div><div class="notice" id="checkout-summary">الحد الأدنى 30 جنيهًا من المنتجات لكل يوم توصيل.</div><div class="notice" id="checkout-wallet-notice" style="margin-top:9px" hidden><b>رصيد المحفظة غير كافٍ</b><br><span id="wallet-checkout-balance">سيتم التحقق من رصيدك عند تأكيد الطلب.</span><br><span id="wallet-shortfall-message"></span><br><button type="button" class="primary" id="checkout-wallet-open" style="margin-top:10px">اشحن محفظتك الآن</button></div><div class="panel" style="margin-top:12px"><h4>الشروط والأحكام</h4><div class="terms-copy" id="terms-copy">
 <h4>1. التعريف بالخدمة</h4>
 <p>لُقمة منصة لتنظيم طلب وتوصيل الخبز والمخبوزات من المخابز المتعاقد معها إلى العنوان الذي يحدده العميل، وفق المناطق ومواعيد الخدمة المتاحة داخل التطبيق. وقد تتم الاستعانة بمندوبين أو مقدمي خدمات توصيل لتنفيذ الطلب.</p>
 <h4>2. الحساب والبيانات</h4>
@@ -498,11 +498,25 @@ async function submitOrder(){
    if(!saved)throw Error("عنوان التوصيل المختار غير موجود. حدّث العناوين وحاول مرة أخرى.");
    if(saved.latitude==null||saved.longitude==null||customerPinDirty)throw Error("احفظ موقع العنوان من الخريطة أولًا قبل تأكيد الطلب.");
   }
+  const type=$("subscription-type").value;
+  const productsTotalPiasters=days.reduce((sum,d)=>sum+d.items.reduce((daySum,item)=>daySum+(products.find(p=>p.id===item.product_id)?.pricePiasters||0)*item.quantity,0),0);
+  const deliveryAndServicePiasters=type==="daily"?checkoutFees.dailyDelivery+checkoutFees.dailyService:checkoutFees.weeklyDelivery+checkoutFees.weeklyService;
+  const requiredWalletPiasters=productsTotalPiasters+deliveryAndServicePiasters;
+  const {data:currentWalletBalance,error:walletBalanceError}=await sb.rpc("loqma_wallet_balance");
+  if(walletBalanceError)throw Error("تعذر التحقق من رصيد المحفظة: "+walletBalanceError.message);
+  if(Number(currentWalletBalance||0)<requiredWalletPiasters){
+   const shortagePiasters=requiredWalletPiasters-Number(currentWalletBalance||0);
+   $("checkout-wallet-notice").hidden=false;
+   $("wallet-checkout-balance").textContent="رصيدك الحالي: "+money(Number(currentWalletBalance||0)/100)+" — إجمالي الطلب: "+money(requiredWalletPiasters/100)+".";
+   $("wallet-shortfall-message").textContent="المبلغ الناقص: "+money(shortagePiasters/100)+". اشحن محفظتك لإكمال الطلب.";
+   $("checkout-wallet-open").onclick=()=>{$("topup-amount").value=(shortagePiasters/100).toFixed(2);openPanel("wallet-panel");loadWallet();};
+   throw Error("رصيد المحفظة غير كافٍ. اضغط على زر «اشحن محفظتك الآن» لإكمال الطلب.");
+  }
   const {error:termsError}=await sb.from("terms_acceptances").insert({user_id:user.id,terms_version:"2026-12-03-v3"});if(termsError)throw Error("تعذر تسجيل موافقتك على الشروط: "+termsError.message);
-  const type=$("subscription-type").value,{data,error}=await sb.rpc("loqma_place_subscription",{p_address_id:addressId,p_subscription_type:type,p_weekly_mode:type==="weekly"?$("weekly-mode").value:null,p_days:days,p_idempotency_key:crypto.randomUUID(),p_customer_notes:$("customer-notes").value.trim()||null});
+  const {data,error}=await sb.rpc("loqma_place_subscription",{p_address_id:addressId,p_subscription_type:type,p_weekly_mode:type==="weekly"?$("weekly-mode").value:null,p_days:days,p_idempotency_key:crypto.randomUUID(),p_customer_notes:$("customer-notes").value.trim()||null});
   if(error)throw error;const total=Number(data.total_amount_piasters)/100;
   out.innerHTML=`<div class="notice">✅ تم تسجيل طلبك وخصم قيمته من محفظتك بنجاح، والطلب قيد مراجعة الإدارة.<br>رقم الاشتراك: <b>${esc(data.subscription_number??data.subscription_id)}</b><br>المخصوم: ${money(total)}<br>عدد أيام التوصيل: ${days.length}</div>`;
-  btn.textContent="تم تسجيل الطلب";clearCart();await loadMyOrders();await loadCheckoutAddresses();
+  btn.textContent="تم تسجيل الطلب";$("checkout-wallet-notice").hidden=true;clearCart();await loadMyOrders();await loadCheckoutAddresses();
  }catch(e){console.error(e);const errorMessage=String(e.message||"حاول مرة أخرى.").replace(/\d+\.\d{3,}/g,n=>Number(n).toFixed(2));out.innerHTML='<div class="warning">تعذر تسجيل الطلب: '+esc(errorMessage)+'</div>';btn.disabled=false;btn.textContent="تأكيد الطلب"}
 }
 $("place-order").onclick=submitOrder;
