@@ -254,7 +254,7 @@ body{background-image:linear-gradient(180deg,rgba(3,55,34,.06),rgba(238,247,225,
 <div class="panel"><h4>بيانات استلام الطلب</h4><div class="fields"><div><label for="checkout-name">الاسم *</label><input id="checkout-name" maxlength="100" autocomplete="name" placeholder="اسمك بالكامل" required></div><div><label for="checkout-phone">رقم الموبايل *</label><input id="checkout-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="01xxxxxxxxx" required></div></div></div>
 <div><label for="customer-notes">ملاحظات الطلب (اختياري)</label><textarea id="customer-notes" rows="2" maxlength="300"></textarea></div>
 </div></div>
-<div class="panel"><h4>3) طريقة الدفع ومراجعة الرسوم</h4><div class="fields"><label for="order-payment">طريقة الدفع</label><select id="order-payment"><option value="cash_on_delivery">نقدًا عند الاستلام</option><option value="wallet" disabled>المحفظة — غير مفعلة حاليًا</option></select></div><div class="notice" id="checkout-summary">الحد الأدنى 30 جنيهًا من المنتجات لكل يوم توصيل.</div><div class="warning" style="margin-top:9px">الدفع النقدي عند الاستلام هو المتاح حاليًا. شحن المحفظة وتسجيل الرصيد متاحان.</div><div class="panel" style="margin-top:12px"><h4>الشروط والأحكام</h4><div class="terms-copy" id="terms-copy">
+<div class="panel"><h4>3) طريقة الدفع ومراجعة الرسوم</h4><div class="fields"><label for="order-payment">طريقة الدفع</label><select id="order-payment"><option value="wallet" disabled>المحفظة — غير مفعلة حاليًا</option></select></div><div class="notice" id="checkout-summary">الحد الأدنى 30 جنيهًا من المنتجات لكل يوم توصيل.</div><div class="warning" style="margin-top:9px">الدفع نقدًا عند الاستلام غير متاح. يمكنك شحن محفظة لُقمة عبر إنستا باي، وسيتم تفعيل الدفع من رصيد المحفظة بعد اكتمال إعدادها.</div><div class="panel" style="margin-top:12px"><h4>الشروط والأحكام</h4><div class="terms-copy" id="terms-copy">
 <h4>1. التعريف بالخدمة</h4>
 <p>لُقمة منصة لتنظيم طلب وتوصيل الخبز والمخبوزات من المخابز المتعاقد معها إلى العنوان الذي يحدده العميل، وفق المناطق ومواعيد الخدمة المتاحة داخل التطبيق. وقد تتم الاستعانة بمندوبين أو مقدمي خدمات توصيل لتنفيذ الطلب.</p>
 <h4>2. الحساب والبيانات</h4>
@@ -473,7 +473,7 @@ $("saved-address-select").addEventListener("change",updateAddressSelection);
 async function submitOrder(){
  const btn=$("place-order"),out=$("order-result");
  try{
-  if(!user)throw Error("سجل الدخول أولًا.");if(!$("accept-terms").checked)throw Error("يجب الموافقة على الشروط والأحكام قبل تأكيد الطلب.");if($("order-payment").value!=="cash_on_delivery")throw Error("طريقة الدفع المختارة غير متاحة حاليًا.");
+  if(!user)throw Error("سجل الدخول أولًا.");if(!$("accept-terms").checked)throw Error("يجب الموافقة على الشروط والأحكام قبل تأكيد الطلب.");if($("order-payment").value!=="wallet")throw Error("الدفع عند الاستلام غير متاح حاليًا. سيتم تفعيل الدفع من المحفظة قريبًا.");
   const customerName=$("checkout-name").value.trim(),customerPhone=$("checkout-phone").value.trim();
   if(!customerName||!customerPhone)throw Error("اكتب الاسم ورقم الموبايل لاستلام الطلب.");
   const normalizedPhone=customerPhone.replace(/[\s-]/g,"");
