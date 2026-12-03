@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "loqma-v19";
+const CACHE_NAME = "loqma-v20";
 
 const APP_SHELL = [
   "./",
