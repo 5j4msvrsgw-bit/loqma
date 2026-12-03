@@ -503,7 +503,7 @@ async function submitOrder(){
   if(error)throw error;const total=Number(data.total_amount_piasters)/100;
   out.innerHTML=`<div class="notice">✅ تم تسجيل طلبك وخصم قيمته من محفظتك بنجاح، والطلب قيد مراجعة الإدارة.<br>رقم الاشتراك: <b>${esc(data.subscription_number??data.subscription_id)}</b><br>المخصوم: ${money(total)}<br>عدد أيام التوصيل: ${days.length}</div>`;
   btn.textContent="تم تسجيل الطلب";clearCart();await loadMyOrders();await loadCheckoutAddresses();
- }catch(e){console.error(e);out.innerHTML='<div class="warning">تعذر تسجيل الطلب: '+esc(e.message||"حاول مرة أخرى.")+'</div>';btn.disabled=false;btn.textContent="تأكيد الطلب"}
+ }catch(e){console.error(e);const errorMessage=String(e.message||"حاول مرة أخرى.").replace(/\d+\.\d{3,}/g,n=>Number(n).toFixed(2));out.innerHTML='<div class="warning">تعذر تسجيل الطلب: '+esc(errorMessage)+'</div>';btn.disabled=false;btn.textContent="تأكيد الطلب"}
 }
 $("place-order").onclick=submitOrder;
 async function loadProfile(){
