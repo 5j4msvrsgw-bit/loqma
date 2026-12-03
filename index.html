@@ -521,14 +521,15 @@ $("wallet-jump").onclick=$("open-wallet-card").onclick=()=>togglePanel("wallet-p
 document.addEventListener("click",e=>{const b=e.target.closest("[data-close-panel]");if(b)$(b.dataset.closePanel).hidden=true});
 async function loadWallet(){
  if(!user)return;$("wallet-balance").textContent="جاري تحميل الرصيد…";
- const [tx,settings,requests]=await Promise.all([
+ const [tx,settings,requests,balanceResult]=await Promise.all([
   sb.from("wallet_transactions").select("id,transaction_type,amount_piasters,status,description,created_at").eq("customer_id",user.id).eq("status","completed").order("created_at",{ascending:false}).limit(20),
-  sb.from("wallet_payment_settings").select("vodafone_cash_number,instapay_identifier,instapay_payment_url").eq("id",1).maybeSingle(),
-  sb.from("wallet_topup_requests").select("id,amount_piasters,payment_method,transfer_reference,status,created_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(10)
+  sb.from("wallet_payment_settings").select("instapay_identifier,instapay_payment_url").eq("id",1).maybeSingle(),
+  sb.from("wallet_topup_requests").select("id,amount_piasters,payment_method,transfer_reference,status,created_at").eq("customer_id",user.id).order("created_at",{ascending:false}).limit(10),
+  sb.rpc("loqma_wallet_balance")
  ]);
- if(tx.error){$("wallet-balance").textContent="تعذر تحميل الرصيد";console.error(tx.error);return}
- const balance=(tx.data||[]).reduce((n,x)=>n+Number(x.amount_piasters||0),0);$("wallet-balance").textContent="رصيدك: "+money(balance/100);const checkoutBalance=$("wallet-checkout-balance");if(checkoutBalance)checkoutBalance.textContent="رصيدك الحالي: "+money(balance/100)+" — سيتم خصم إجمالي الطلب عند التأكيد.";
- if(settings.data){$("voda-number").textContent=settings.data.vodafone_cash_number||"غير محدد";$("insta-number").textContent=settings.data.instapay_identifier||"غير محدد";const payLink=$("insta-payment-link");if(payLink){payLink.href=settings.data.instapay_payment_url||"https://ipn.eg/S/ahmed.abaza1/instapay/6VgB16";payLink.hidden=!settings.data.instapay_payment_url}}
+ if(tx.error||balanceResult.error){$("wallet-balance").textContent="تعذر تحميل الرصيد";console.error(tx.error||balanceResult.error);return}
+ const balance=Number(balanceResult.data||0);$("wallet-balance").textContent="رصيدك: "+money(balance/100);const checkoutBalance=$("wallet-checkout-balance");if(checkoutBalance)checkoutBalance.textContent="رصيدك الحالي: "+money(balance/100)+" — سيتم خصم إجمالي الطلب عند التأكيد.";
+ if(settings.data){$("insta-number").textContent=settings.data.instapay_identifier||"غير محدد";const payLink=$("insta-payment-link");if(payLink){payLink.href=settings.data.instapay_payment_url||"https://ipn.eg/S/ahmed.abaza1/instapay/6VgB16";payLink.hidden=!settings.data.instapay_payment_url}}
  $("wallet-history").innerHTML=(tx.data||[]).length?tx.data.map(x=>`<div class="admin-item">${esc(x.description||x.transaction_type)} — <b>${money(Number(x.amount_piasters)/100)}</b><br><small>${new Date(x.created_at).toLocaleString("ar-EG")}</small></div>`).join(""):"لا توجد حركات مسجلة.";
  $("my-topups").innerHTML=(requests.data||[]).length?requests.data.map(x=>`<div class="admin-item">${money(x.amount_piasters/100)} • ${x.payment_method==="vodafone_cash"?"فودافون كاش":"إنستاباي"} • ${x.status==="pending"?"قيد المراجعة":x.status==="approved"?"تم الاعتماد":"مرفوض"}<br>رقم العملية: ${esc(x.transfer_reference)}</div>`).join(""):"لا توجد طلبات شحن."
 }
